@@ -1,9 +1,22 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 import { Test, TestingModule } from '@nestjs/testing';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { of, throwError } from 'rxjs';
-import { AxiosError } from 'axios';
+import {
+  AxiosError,
+  AxiosHeaders,
+  AxiosResponse,
+  InternalAxiosRequestConfig,
+} from 'axios';
 import { Logger } from 'winston';
 import { CompaniesService } from './companies.service';
 import { Company } from './interfaces/company.interface';
@@ -12,7 +25,6 @@ import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
 describe('CompaniesService', () => {
   let service: CompaniesService;
   let httpService: HttpService;
-  let configService: ConfigService;
   let logger: Logger;
 
   const mockCompanyData: Company[] = [
@@ -45,6 +57,45 @@ describe('CompaniesService', () => {
   const mockConfig = {
     baseUrl: 'https://jsonplaceholder.typicode.com',
     timeoutMs: 10000,
+  };
+
+  const createAxiosResponse = <T>(data: T): AxiosResponse<T> => ({
+    data,
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    config: {
+      headers: new AxiosHeaders(),
+    } as InternalAxiosRequestConfig,
+  });
+
+  const createAxiosError = (
+    message: string,
+    status: number,
+    data: unknown,
+  ): AxiosError =>
+    new AxiosError(
+      message,
+      undefined,
+      undefined,
+      undefined,
+      createAxiosResponse(data),
+    );
+
+  const expectHttpException = async (
+    promise: Promise<unknown>,
+    expectedStatus: number,
+  ): Promise<HttpException> => {
+    const error = await promise.catch((error_: unknown) => error_);
+
+    expect(error).toBeInstanceOf(HttpException);
+
+    if (!(error instanceof HttpException)) {
+      throw new TypeError('Expected HttpException');
+    }
+
+    expect(error.getStatus()).toBe(expectedStatus);
+    return error;
   };
 
   beforeEach(async () => {
@@ -84,7 +135,6 @@ describe('CompaniesService', () => {
 
     service = module.get<CompaniesService>(CompaniesService);
     httpService = module.get<HttpService>(HttpService);
-    configService = module.get<ConfigService>(ConfigService);
     logger = module.get<Logger>(WINSTON_MODULE_PROVIDER);
   });
 
@@ -95,7 +145,9 @@ describe('CompaniesService', () => {
   describe('getCompanies', () => {
     it('should return an array of companies', async () => {
       const mockHttpServiceGet = jest.spyOn(httpService, 'get');
-      mockHttpServiceGet.mockReturnValue(of({ data: mockCompanyData }));
+      mockHttpServiceGet.mockReturnValue(
+        of(createAxiosResponse(mockCompanyData)),
+      );
 
       const result = await service.getCompanies();
 
@@ -112,7 +164,7 @@ describe('CompaniesService', () => {
 
     it('should return empty array when no companies are returned', async () => {
       const mockHttpServiceGet = jest.spyOn(httpService, 'get');
-      mockHttpServiceGet.mockReturnValue(of({ data: null }));
+      mockHttpServiceGet.mockReturnValue(of(createAxiosResponse(null)));
 
       const result = await service.getCompanies();
 
@@ -121,35 +173,30 @@ describe('CompaniesService', () => {
 
     it('should handle 502 Bad Gateway error', async () => {
       const mockHttpServiceGet = jest.spyOn(httpService, 'get');
-      const axiosError: Partial<AxiosError> = {
-        message: 'Network Error',
-        response: {
-          status: 502,
-          data: { error: 'Bad Gateway' },
-        } as any,
+      const axiosError = createAxiosError('Network Error', 502, {
+        error: 'Bad Gateway',
+      });
+      axiosError.response = {
+        ...createAxiosResponse({ error: 'Bad Gateway' }),
+        status: 502,
+        statusText: 'Bad Gateway',
       };
 
       mockHttpServiceGet.mockReturnValue(throwError(() => axiosError));
 
       await expect(service.getCompanies()).rejects.toThrow(HttpException);
-
-      try {
-        await service.getCompanies();
-      } catch (error) {
-        if (error instanceof HttpException) {
-          expect(error.getStatus()).toBe(HttpStatus.BAD_GATEWAY);
-        }
-      }
+      await expectHttpException(service.getCompanies(), HttpStatus.BAD_GATEWAY);
     });
 
     it('should handle 500 Internal Server Error', async () => {
       const mockHttpServiceGet = jest.spyOn(httpService, 'get');
-      const axiosError: Partial<AxiosError> = {
-        message: 'Server Error',
-        response: {
-          status: 500,
-          data: { error: 'Internal Server Error' },
-        } as any,
+      const axiosError = createAxiosError('Server Error', 500, {
+        error: 'Internal Server Error',
+      });
+      axiosError.response = {
+        ...createAxiosResponse({ error: 'Internal Server Error' }),
+        status: 500,
+        statusText: 'Internal Server Error',
       };
 
       mockHttpServiceGet.mockReturnValue(throwError(() => axiosError));
@@ -159,19 +206,25 @@ describe('CompaniesService', () => {
 
     it('should use correct base URL', async () => {
       const mockHttpServiceGet = jest.spyOn(httpService, 'get');
-      mockHttpServiceGet.mockReturnValue(of({ data: mockCompanyData }));
+      mockHttpServiceGet.mockReturnValue(
+        of(createAxiosResponse(mockCompanyData)),
+      );
 
       await service.getCompanies();
 
-      const callArgs = mockHttpServiceGet.mock.calls[0];
-      expect(callArgs[0]).toContain('jsonplaceholder.typicode.com');
+      expect(mockHttpServiceGet).toHaveBeenCalledWith(
+        expect.stringContaining('jsonplaceholder.typicode.com'),
+        expect.objectContaining({ timeout: 10000 }),
+      );
     });
   });
 
   describe('getCompanyById', () => {
     it('should return a single company', async () => {
       const mockHttpServiceGet = jest.spyOn(httpService, 'get');
-      mockHttpServiceGet.mockReturnValue(of({ data: mockCompanyData[0] }));
+      mockHttpServiceGet.mockReturnValue(
+        of(createAxiosResponse(mockCompanyData[0])),
+      );
 
       const result = await service.getCompanyById(1);
 
@@ -188,101 +241,97 @@ describe('CompaniesService', () => {
 
     it('should handle 404 Not Found error', async () => {
       const mockHttpServiceGet = jest.spyOn(httpService, 'get');
-      const axiosError: Partial<AxiosError> = {
-        message: 'Not Found',
-        response: {
-          status: 404,
-          data: { error: 'Not Found' },
-        } as any,
+      const axiosError = createAxiosError('Not Found', 404, {
+        error: 'Not Found',
+      });
+      axiosError.response = {
+        ...createAxiosResponse({ error: 'Not Found' }),
+        status: 404,
+        statusText: 'Not Found',
       };
 
       mockHttpServiceGet.mockReturnValue(throwError(() => axiosError));
 
       await expect(service.getCompanyById(999)).rejects.toThrow(HttpException);
-
-      try {
-        await service.getCompanyById(999);
-      } catch (error) {
-        if (error instanceof HttpException) {
-          expect(error.getStatus()).toBe(404);
-        }
-      }
+      await expectHttpException(
+        service.getCompanyById(999),
+        HttpStatus.NOT_FOUND,
+      );
     });
 
     it('should use correct URL with company ID', async () => {
       const mockHttpServiceGet = jest.spyOn(httpService, 'get');
-      mockHttpServiceGet.mockReturnValue(of({ data: mockCompanyData[0] }));
+      mockHttpServiceGet.mockReturnValue(
+        of(createAxiosResponse(mockCompanyData[0])),
+      );
 
       await service.getCompanyById(5);
 
-      const callArgs = mockHttpServiceGet.mock.calls[0];
-      expect(callArgs[0]).toBe('https://jsonplaceholder.typicode.com/users/5');
+      expect(mockHttpServiceGet).toHaveBeenCalledWith(
+        'https://jsonplaceholder.typicode.com/users/5',
+        expect.objectContaining({ timeout: 10000 }),
+      );
     });
 
     it('should handle network errors gracefully', async () => {
       const mockHttpServiceGet = jest.spyOn(httpService, 'get');
-      const axiosError: Partial<AxiosError> = {
-        message: 'Network timeout',
-        response: undefined,
-      };
+      const axiosError = new AxiosError('Network timeout');
 
       mockHttpServiceGet.mockReturnValue(throwError(() => axiosError));
 
       await expect(service.getCompanyById(1)).rejects.toThrow(HttpException);
-
-      try {
-        await service.getCompanyById(1);
-      } catch (error) {
-        if (error instanceof HttpException) {
-          expect(error.getStatus()).toBe(HttpStatus.BAD_GATEWAY);
-        }
-      }
+      await expectHttpException(
+        service.getCompanyById(1),
+        HttpStatus.BAD_GATEWAY,
+      );
     });
   });
 
   describe('Error Handling', () => {
     it('should log errors with correct information', async () => {
       const mockHttpServiceGet = jest.spyOn(httpService, 'get');
-      const axiosError: Partial<AxiosError> = {
-        message: 'Connection Error',
-        response: {
-          status: 503,
-          data: { error: 'Service Unavailable' },
-        } as any,
+      const axiosError = createAxiosError('Connection Error', 503, {
+        error: 'Service Unavailable',
+      });
+      axiosError.response = {
+        ...createAxiosResponse({ error: 'Service Unavailable' }),
+        status: 503,
+        statusText: 'Service Unavailable',
       };
 
       mockHttpServiceGet.mockReturnValue(throwError(() => axiosError));
 
-      try {
-        await service.getCompanies();
-      } catch (error) {
-        // Error is expected
-      }
+      await expect(service.getCompanies()).rejects.toThrow(HttpException);
 
       expect(logger.error).toHaveBeenCalled();
     });
 
     it('should throw HttpException with proper structure', async () => {
       const mockHttpServiceGet = jest.spyOn(httpService, 'get');
-      const axiosError: Partial<AxiosError> = {
-        message: 'API Error',
-        response: {
-          status: 502,
-          data: { error: 'Bad Gateway' },
-        } as any,
+      const axiosError = createAxiosError('API Error', 502, {
+        error: 'Bad Gateway',
+      });
+      axiosError.response = {
+        ...createAxiosResponse({ error: 'Bad Gateway' }),
+        status: 502,
+        statusText: 'Bad Gateway',
       };
 
       mockHttpServiceGet.mockReturnValue(throwError(() => axiosError));
 
-      try {
-        await service.getCompanies();
-      } catch (error) {
-        if (error instanceof HttpException) {
-          const response = error.getResponse() as any;
-          expect(response).toHaveProperty('statusCode');
-          expect(response).toHaveProperty('message');
-          expect(response).toHaveProperty('error');
-        }
+      const error = await expectHttpException(
+        service.getCompanies(),
+        HttpStatus.BAD_GATEWAY,
+      );
+      const response = error.getResponse();
+
+      expect(typeof response).toBe('object');
+      expect(response).not.toBeNull();
+
+      if (typeof response === 'object' && response !== null) {
+        expect(response).toHaveProperty('statusCode');
+        expect(response).toHaveProperty('message');
+        expect(response).toHaveProperty('error');
       }
     });
   });

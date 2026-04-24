@@ -1,10 +1,5 @@
 import { Controller, Get, Inject, Param, ParseIntPipe } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiParam,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
 import { Logger } from 'winston';
 import { CompaniesService } from './companies.service';
@@ -53,7 +48,9 @@ export class CompaniesController {
     status: 502,
     description: 'Failed to fetch company from external API',
   })
-  async getCompanyById(@Param('id', ParseIntPipe) id: number): Promise<Company> {
+  async getCompanyById(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<Company> {
     this.logger.info(`GET /api/companies/${id} - Fetching company by ID`);
     return this.companiesService.getCompanyById(id);
   }

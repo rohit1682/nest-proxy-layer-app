@@ -78,8 +78,7 @@ export class CompaniesService {
    */
   private handleAxiosError(error: unknown, url: string): never {
     const axiosError = error as AxiosError;
-    const status =
-      axiosError?.response?.status ?? HttpStatus.BAD_GATEWAY;
+    const status = axiosError?.response?.status ?? HttpStatus.BAD_GATEWAY;
     const responseData = axiosError?.response?.data;
 
     this.logger.error('Failed to fetch from external API', {
@@ -91,7 +90,8 @@ export class CompaniesService {
 
     throw new HttpException(
       {
-        statusCode: status >= 400 && status < 600 ? status : HttpStatus.BAD_GATEWAY,
+        statusCode:
+          status >= 400 && status < 600 ? status : HttpStatus.BAD_GATEWAY,
         message: 'Failed to fetch companies from external API',
         error: 'Bad Gateway',
       },

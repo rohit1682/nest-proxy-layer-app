@@ -1,3 +1,11 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Logger } from 'winston';
 import { CompaniesController } from './companies.controller';
@@ -70,30 +78,30 @@ describe('CompaniesController', () => {
 
   describe('getCompanies', () => {
     it('should return an array of companies', async () => {
-      jest
+      const getCompaniesSpy = jest
         .spyOn(service, 'getCompanies')
         .mockResolvedValue(mockCompanyData);
 
       const result = await controller.getCompanies();
 
       expect(result).toEqual(mockCompanyData);
-      expect(service.getCompanies).toHaveBeenCalled();
+      expect(getCompaniesSpy).toHaveBeenCalled();
       expect(logger.info).toHaveBeenCalled();
     });
 
     it('should handle empty list of companies', async () => {
-      jest.spyOn(service, 'getCompanies').mockResolvedValue([]);
+      const getCompaniesSpy = jest
+        .spyOn(service, 'getCompanies')
+        .mockResolvedValue([]);
 
       const result = await controller.getCompanies();
 
       expect(result).toEqual([]);
-      expect(service.getCompanies).toHaveBeenCalled();
+      expect(getCompaniesSpy).toHaveBeenCalled();
     });
 
     it('should log the request', async () => {
-      jest
-        .spyOn(service, 'getCompanies')
-        .mockResolvedValue(mockCompanyData);
+      jest.spyOn(service, 'getCompanies').mockResolvedValue(mockCompanyData);
 
       await controller.getCompanies();
 
@@ -105,36 +113,36 @@ describe('CompaniesController', () => {
 
   describe('getCompanyById', () => {
     it('should return a single company by ID', async () => {
-      jest
+      const getCompanyByIdSpy = jest
         .spyOn(service, 'getCompanyById')
         .mockResolvedValue(mockCompanyData[0]);
 
       const result = await controller.getCompanyById(1);
 
       expect(result).toEqual(mockCompanyData[0]);
-      expect(service.getCompanyById).toHaveBeenCalledWith(1);
+      expect(getCompanyByIdSpy).toHaveBeenCalledWith(1);
       expect(logger.info).toHaveBeenCalled();
     });
 
     it('should handle different company IDs', async () => {
-      jest
+      const getCompanyByIdSpy = jest
         .spyOn(service, 'getCompanyById')
         .mockResolvedValue(mockCompanyData[1]);
 
       const result = await controller.getCompanyById(2);
 
       expect(result).toEqual(mockCompanyData[1]);
-      expect(service.getCompanyById).toHaveBeenCalledWith(2);
+      expect(getCompanyByIdSpy).toHaveBeenCalledWith(2);
     });
 
     it('should pass the correct company ID to service', async () => {
-      jest
+      const getCompanyByIdSpy = jest
         .spyOn(service, 'getCompanyById')
         .mockResolvedValue(mockCompanyData[0]);
 
       await controller.getCompanyById(5);
 
-      expect(service.getCompanyById).toHaveBeenCalledWith(5);
+      expect(getCompanyByIdSpy).toHaveBeenCalledWith(5);
     });
 
     it('should log the request with company ID', async () => {
@@ -151,29 +159,29 @@ describe('CompaniesController', () => {
 
     it('should handle service errors gracefully', async () => {
       const error = new Error('Service error');
-      jest.spyOn(service, 'getCompanyById').mockRejectedValue(error);
+      const getCompanyByIdSpy = jest
+        .spyOn(service, 'getCompanyById')
+        .mockRejectedValue(error);
 
       await expect(controller.getCompanyById(999)).rejects.toThrow(error);
-      expect(service.getCompanyById).toHaveBeenCalledWith(999);
+      expect(getCompanyByIdSpy).toHaveBeenCalledWith(999);
     });
 
     it('should handle request for large company ID', async () => {
-      jest
+      const getCompanyByIdSpy = jest
         .spyOn(service, 'getCompanyById')
         .mockRejectedValue(new Error('Not Found'));
 
       await expect(controller.getCompanyById(99999)).rejects.toThrow(
         'Not Found',
       );
-      expect(service.getCompanyById).toHaveBeenCalledWith(99999);
+      expect(getCompanyByIdSpy).toHaveBeenCalledWith(99999);
     });
   });
 
   describe('Request Logging', () => {
     it('should log all requests to getCompanies', async () => {
-      jest
-        .spyOn(service, 'getCompanies')
-        .mockResolvedValue(mockCompanyData);
+      jest.spyOn(service, 'getCompanies').mockResolvedValue(mockCompanyData);
 
       await controller.getCompanies();
 

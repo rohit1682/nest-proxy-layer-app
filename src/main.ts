@@ -1,3 +1,4 @@
+import { LoggerService } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
@@ -8,7 +9,7 @@ import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
 
-  const winstonLogger = app.get(WINSTON_MODULE_NEST_PROVIDER);
+  const winstonLogger = app.get<LoggerService>(WINSTON_MODULE_NEST_PROVIDER);
   app.useLogger(winstonLogger);
 
   app.useGlobalFilters(app.get(AllExceptionsFilter));
@@ -31,10 +32,9 @@ async function bootstrap(): Promise<void> {
   const port = configService.get<number>('app.port') ?? 3000;
 
   await app.listen(port);
-  // eslint-disable-next-line @typescript-eslint/no-base-to-string
+
   console.log(`Application is running on: http://localhost:${port}/api`);
   console.log(
-    // eslint-disable-next-line @typescript-eslint/no-base-to-string
     `Swagger documentation available at: http://localhost:${port}/api/docs`,
   );
 }

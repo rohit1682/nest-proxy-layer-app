@@ -40,8 +40,7 @@ const loadConfiguration = (): RootConfig => ({
     ),
   },
   externalApi: {
-    baseUrl:
-      process.env.API_BASE_URL ?? 'https://jsonplaceholder.typicode.com',
+    baseUrl: process.env.API_BASE_URL ?? 'https://jsonplaceholder.typicode.com',
     timeoutMs: Number.parseInt(
       process.env.API_REQUEST_TIMEOUT_MS ?? '10000',
       10,
